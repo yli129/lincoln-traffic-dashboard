@@ -21,6 +21,8 @@ RESULTS_FILE = DATA_FOLDER / "annual_estimation_results.csv"
 PREDICTIONS_FILE = DATA_FOLDER / "annual_daily_predictions.csv"
 SEASONAL_RESULTS_FILE = DATA_FOLDER / "seasonal_estimation_results.csv"
 SEASONAL_SUMMARY_FILE = DATA_FOLDER / "seasonal_error_summary.csv"
+MOVEMENT_RESULTS_FILE = DATA_FOLDER / "movement_aadt_results.csv"
+MOVEMENT_QUALITY_FILE = DATA_FOLDER / "movement_data_quality.csv"
 CLEANED_FOLDER = DATA_FOLDER / "cleaned"
 
 REFERENCE_LOCATION = "40th Street & South Street"
@@ -65,11 +67,18 @@ PROFILE_SECTION_LABELS = {
     "Articulated Trucks": "Articulated trucks",
     "Buses": "Buses",
 }
+DIRECTIONS = ["Southbound", "Westbound", "Northbound", "Eastbound"]
+TURNS = ["Right", "Thru", "Left", "U-Turn"]
 VEHICLE_COLUMNS = [
-    "1", "2", "3", "4",
-    "7", "8", "9", "10",
-    "13", "14", "15", "16",
-    "19", "20", "21", "22",
+    f"{direction}_{turn}"
+    for direction in DIRECTIONS
+    for turn in TURNS
+]
+MOVEMENT_GROUP_ORDER = [
+    "Overall total",
+    "Direction total",
+    "Turn total",
+    "Direction and turn",
 ]
 
 # These descriptions keep the dashboard readable for a nontechnical audience.
@@ -135,6 +144,37 @@ def load_results():
 
 
 @st.cache_data
+def load_movement_results():
+    """Read the direction- and turn-specific AADT results."""
+
+    required_files = [MOVEMENT_RESULTS_FILE, MOVEMENT_QUALITY_FILE]
+    missing_files = [file.name for file in required_files if not file.exists()]
+    if missing_files:
+        raise FileNotFoundError(
+            "Missing movement result file(s): " + ", ".join(missing_files)
+        )
+
+    movement_results = pd.read_csv(MOVEMENT_RESULTS_FILE)
+    movement_quality = pd.read_csv(MOVEMENT_QUALITY_FILE)
+
+    movement_results["Duration"] = pd.Categorical(
+        movement_results["Duration"],
+        categories=DURATION_ORDER,
+        ordered=True,
+    )
+    movement_results["Calibration_Start"] = pd.to_datetime(
+        movement_results["Calibration_Start"],
+        utc=True,
+    )
+    movement_results["Calibration_End"] = pd.to_datetime(
+        movement_results["Calibration_End"],
+        utc=True,
+    )
+
+    return movement_results, movement_quality
+
+
+@st.cache_data
 def load_traffic_profile():
     """Build 2025 vehicle-type and monthly summaries from the cleaned files."""
     files = sorted(CLEANED_FOLDER.glob("*_Binned_*.csv"))
@@ -188,6 +228,33 @@ def load_traffic_profile():
     traffic["Date"] = (
         traffic["Time"].dt.tz_convert("America/Chicago").dt.tz_localize(None).dt.normalize()
     )
+
+    # Apply the same full-date exclusion rule used by the movement analysis.
+    # The profile must not turn a partially missing day into a low traffic day.
+    if MOVEMENT_QUALITY_FILE.exists():
+        strict_quality = pd.read_csv(MOVEMENT_QUALITY_FILE)
+        excluded_pairs = set()
+        for _, row in strict_quality.iterrows():
+            location_name = str(row["Location"]).replace(" & ", " and ")
+            date_text = row.get("Excluded_Date_List", "")
+            if pd.isna(date_text) or not str(date_text).strip():
+                continue
+            for value in str(date_text).split(","):
+                excluded_pairs.add(
+                    (location_name, pd.Timestamp(value.strip()))
+                )
+
+        if excluded_pairs:
+            excluded_mask = [
+                (location, date) in excluded_pairs
+                for location, date in zip(
+                    traffic["Location"],
+                    traffic["Date"],
+                )
+            ]
+            traffic = traffic.loc[
+                ~pd.Series(excluded_mask, index=traffic.index)
+            ].copy()
 
     daily_by_section = (
         traffic.groupby(
@@ -857,6 +924,14 @@ except FileNotFoundError as error:
     )
     st.stop()
 
+try:
+    movement_results, movement_quality = load_movement_results()
+    movement_error = None
+except FileNotFoundError as error:
+    movement_results = pd.DataFrame()
+    movement_quality = pd.DataFrame()
+    movement_error = str(error)
+
 
 # Global facts used throughout the dashboard.
 best_summary = summary.loc[summary["Mean_Error"].idxmin()]
@@ -866,6 +941,20 @@ valid_target_days = int(
     predictions.loc[predictions["Duration"] == DURATION_ORDER[0], "Date"].nunique()
 )
 missing_target_days = 365 - valid_target_days
+
+strict_valid_target_days = valid_target_days
+strict_missing_target_days = missing_target_days
+if not movement_quality.empty:
+    strict_target_quality = movement_quality.loc[
+        movement_quality["Location"].eq(TARGET_LOCATION)
+    ]
+    if not strict_target_quality.empty:
+        strict_valid_target_days = int(
+            strict_target_quality.iloc[0]["Valid_Dates"]
+        )
+        strict_missing_target_days = int(
+            strict_target_quality.iloc[0]["Excluded_Dates"]
+        )
 
 
 # Controls live in the sidebar so the report itself stays focused on the story.
@@ -944,10 +1033,18 @@ st.success(
 )
 
 
-overview_tab, profile_tab, seasonal_tab, method_tab, quality_tab = st.tabs(
+(
+    overview_tab,
+    profile_tab,
+    movement_tab,
+    seasonal_tab,
+    method_tab,
+    quality_tab,
+) = st.tabs(
     [
         "📊 Overview",
         "🚗 Traffic profile",
+        "↪ Directions & turns",
         "🌦️ Seasonal robustness",
         "∑ Method",
         "✓ Data quality",
@@ -1106,7 +1203,11 @@ with profile_tab:
             "not included in the motor-vehicle AADT model."
         )
 
-        monthly_display = monthly.copy()
+        monthly_display = monthly.loc[
+            monthly["Location"].isin(
+                [REFERENCE_DATA_NAME, TARGET_DATA_NAME]
+            )
+        ].copy()
         monthly_display["Location"] = monthly_display["Location"].replace(
             {
                 REFERENCE_DATA_NAME: REFERENCE_LOCATION,
@@ -1247,6 +1348,269 @@ with profile_tab:
         )
 
 
+with movement_tab:
+    st.subheader("AADT by direction and turning movement")
+    st.write(
+        "This extension applies the same short-count scale-factor method to "
+        "direction totals, turn totals, and individual direction-by-turn "
+        "movements at all three intersections."
+    )
+    st.info(
+        "Strict data rule: a local date is used only when every required "
+        "motor-vehicle record is present, numeric, and marked Valid at that "
+        "intersection. Actual and estimated AADT use the same shared dates."
+    )
+
+    if movement_results.empty:
+        st.warning(movement_error or "Movement results are not available.")
+        st.code("python3 movement_aadt_analysis.py", language="bash")
+        st.caption(
+            "Run the movement analysis from the project folder, then reload "
+            "this page."
+        )
+    else:
+        reference_options = sorted(
+            movement_results["Reference_Location"].dropna().unique()
+        )
+        default_reference = (
+            reference_options.index(REFERENCE_LOCATION)
+            if REFERENCE_LOCATION in reference_options
+            else 0
+        )
+
+        control1, control2 = st.columns(2)
+        with control1:
+            movement_reference = st.selectbox(
+                "Reference location (full-year data)",
+                reference_options,
+                index=default_reference,
+                key="movement_reference",
+            )
+
+        target_options = sorted(
+            movement_results.loc[
+                movement_results["Reference_Location"].eq(
+                    movement_reference
+                ),
+                "Target_Location",
+            ].dropna().unique()
+        )
+        default_target = (
+            target_options.index(TARGET_LOCATION)
+            if TARGET_LOCATION in target_options
+            else 0
+        )
+        with control2:
+            movement_target = st.selectbox(
+                "Target location (short count)",
+                target_options,
+                index=default_target,
+                key="movement_target",
+            )
+
+        pair_results = movement_results.loc[
+            movement_results["Reference_Location"].eq(movement_reference)
+            & movement_results["Target_Location"].eq(movement_target)
+        ].copy()
+
+        available_groups = [
+            group
+            for group in MOVEMENT_GROUP_ORDER
+            if group in pair_results["Measure_Group"].unique()
+        ]
+
+        control3, control4, control5 = st.columns([1, 1.25, 1])
+        with control3:
+            movement_group = st.selectbox(
+                "Analysis level",
+                available_groups,
+                key="movement_group",
+            )
+
+        measure_options = sorted(
+            pair_results.loc[
+                pair_results["Measure_Group"].eq(movement_group),
+                "Measure",
+            ].dropna().unique()
+        )
+        with control4:
+            movement_measure = st.selectbox(
+                "Traffic measure",
+                measure_options,
+                key="movement_measure",
+            )
+        with control5:
+            movement_duration = st.selectbox(
+                "Target data used",
+                DURATION_ORDER,
+                index=DURATION_ORDER.index("14 days"),
+                key="movement_duration",
+            )
+
+        selected_movement = pair_results.loc[
+            pair_results["Measure"].eq(movement_measure)
+            & pair_results["Duration"].eq(movement_duration)
+        ]
+
+        if selected_movement.empty:
+            st.warning("No result matches the selected settings.")
+        else:
+            movement_row = selected_movement.iloc[0]
+            movement_status = str(movement_row["Status"])
+
+            st.caption(
+                f"Model direction: {movement_reference} → "
+                f"{movement_target} · Measure: {movement_measure}"
+            )
+
+            if movement_status != "OK":
+                st.warning(
+                    f"This estimate is unavailable: {movement_status}. "
+                    "Very sparse movements should not be forced into a scale "
+                    "factor when the reference count is zero."
+                )
+            else:
+                movement_metric1, movement_metric2, movement_metric3, movement_metric4 = (
+                    st.columns(4)
+                )
+                movement_metric1.metric(
+                    "Actual target AADT",
+                    f"{movement_row['Actual_AADT']:,.1f}",
+                )
+                movement_metric2.metric(
+                    "Estimated target AADT",
+                    f"{movement_row['Estimated_AADT']:,.1f}",
+                )
+                movement_metric3.metric(
+                    "AADT percent error",
+                    f"{movement_row['AADT_Percent_Error']:.2f}%",
+                )
+                movement_metric4.metric(
+                    "Shared valid dates",
+                    f"{int(movement_row['Shared_Valid_Dates'])}",
+                )
+
+                st.caption(
+                    f"Scale factor c = {movement_row['Scale_Factor']:.4f} · "
+                    f"Daily MAE = {movement_row['Daily_MAE']:,.1f} "
+                    "vehicles/day."
+                )
+
+                aadt_comparison = pd.DataFrame(
+                    {
+                        "Series": ["Actual target", "Estimated target"],
+                        "AADT": [
+                            movement_row["Actual_AADT"],
+                            movement_row["Estimated_AADT"],
+                        ],
+                    }
+                )
+                aadt_chart = (
+                    alt.Chart(aadt_comparison)
+                    .mark_bar(size=75, cornerRadiusTopLeft=5, cornerRadiusTopRight=5)
+                    .encode(
+                        x=alt.X("Series:N", title=None, sort=None),
+                        y=alt.Y("AADT:Q", title="Vehicles per day"),
+                        color=alt.Color(
+                            "Series:N",
+                            scale=alt.Scale(
+                                domain=["Actual target", "Estimated target"],
+                                range=["#0b3c5d", "#f28e2b"],
+                            ),
+                            legend=None,
+                        ),
+                        tooltip=[
+                            alt.Tooltip("Series:N", title="Series"),
+                            alt.Tooltip("AADT:Q", title="AADT", format=",.1f"),
+                        ],
+                    )
+                    .properties(height=330)
+                )
+
+                duration_comparison = pair_results.loc[
+                    pair_results["Measure"].eq(movement_measure)
+                    & pair_results["Status"].eq("OK")
+                ].copy()
+                duration_comparison["Duration"] = duration_comparison[
+                    "Duration"
+                ].astype(str)
+                error_by_duration = (
+                    alt.Chart(duration_comparison)
+                    .mark_line(point=True, strokeWidth=2.5, color="#176b87")
+                    .encode(
+                        x=alt.X(
+                            "Duration:N",
+                            sort=DURATION_ORDER,
+                            title="Amount of target-site data",
+                        ),
+                        y=alt.Y(
+                            "AADT_Percent_Error:Q",
+                            title="AADT percent error",
+                            scale=alt.Scale(zero=True),
+                        ),
+                        tooltip=[
+                            alt.Tooltip("Duration:N", title="Target data"),
+                            alt.Tooltip(
+                                "AADT_Percent_Error:Q",
+                                title="Error",
+                                format=".2f",
+                            ),
+                        ],
+                    )
+                    .properties(height=330)
+                )
+
+                chart1, chart2 = st.columns(2)
+                with chart1:
+                    st.markdown("#### Actual versus estimated AADT")
+                    st.altair_chart(aadt_chart, width="stretch")
+                with chart2:
+                    st.markdown("#### Error by calibration length")
+                    st.altair_chart(error_by_duration, width="stretch")
+
+            st.markdown("#### Results across all tested durations")
+            movement_table = pair_results.loc[
+                pair_results["Measure"].eq(movement_measure),
+                [
+                    "Duration",
+                    "Scale_Factor",
+                    "Actual_AADT",
+                    "Estimated_AADT",
+                    "AADT_Percent_Error",
+                    "Shared_Valid_Dates",
+                    "Status",
+                ],
+            ].copy()
+            movement_table["Duration"] = movement_table[
+                "Duration"
+            ].astype(str)
+            st.dataframe(
+                movement_table,
+                hide_index=True,
+                width="stretch",
+                column_config={
+                    "Scale_Factor": st.column_config.NumberColumn(
+                        "Scale factor", format="%.4f"
+                    ),
+                    "Actual_AADT": st.column_config.NumberColumn(
+                        "Actual AADT", format="%.1f"
+                    ),
+                    "Estimated_AADT": st.column_config.NumberColumn(
+                        "Estimated AADT", format="%.1f"
+                    ),
+                    "AADT_Percent_Error": st.column_config.NumberColumn(
+                        "AADT error", format="%.2f%%"
+                    ),
+                    "Shared_Valid_Dates": "Shared valid dates",
+                },
+            )
+            st.caption(
+                "Interpret sparse individual movements carefully. Direction "
+                "totals and turn totals are usually more stable than a single "
+                "low-volume direction-by-turn movement."
+            )
+
+
 with seasonal_tab:
     st.subheader("Does the starting season change the result?")
     st.write(
@@ -1368,8 +1732,8 @@ with quality_tab:
     quality1, quality2, quality3, quality4 = st.columns(4)
     quality1.metric("Study period", "2025")
     quality2.metric("Time resolution", "15 minutes")
-    quality3.metric("Target days compared", f"{valid_target_days}")
-    quality4.metric("Dates excluded", f"{missing_target_days}")
+    quality3.metric("Strict target valid dates", f"{strict_valid_target_days}")
+    quality4.metric("Strict target dates excluded", f"{strict_missing_target_days}")
 
     st.markdown("#### Included traffic")
     st.write(
@@ -1386,9 +1750,27 @@ with quality_tab:
 - Sum the 16 vehicle-movement columns: right, through, left, and U-turn for four approaches.
 - Parse the UTC offset in every timestamp, convert to UTC for alignment, and return to **America/Chicago** dates for daily totals. This handles daylight-saving transitions without treating repeated local times as duplicates.
 - Compare the two intersections only at shared valid timestamps.
-- Exclude five target-site dates with incomplete/invalid data: July 30–August 3, 2025.
+- Exclude an entire local date if any required motor-vehicle record is missing, nonnumeric, duplicated, or not marked **Valid**.
         """
     )
+
+    if not movement_quality.empty:
+        st.markdown("#### Valid dates by intersection")
+        quality_display = movement_quality[
+            [
+                "Location",
+                "Valid_Dates",
+                "Excluded_Dates",
+                "Excluded_Date_List",
+            ]
+        ].copy()
+        quality_display.columns = [
+            "Intersection",
+            "Valid dates",
+            "Excluded dates",
+            "Excluded date list",
+        ]
+        st.dataframe(quality_display, hide_index=True, width="stretch")
 
     st.markdown("#### Download model outputs")
     download1, download2, download3, download4 = st.columns(4)
@@ -1416,6 +1798,21 @@ with quality_tab:
         file_name=SEASONAL_SUMMARY_FILE.name,
         mime="text/csv",
     )
+
+    if MOVEMENT_RESULTS_FILE.exists() and MOVEMENT_QUALITY_FILE.exists():
+        movement_download1, movement_download2 = st.columns(2)
+        movement_download1.download_button(
+            "Direction and turn AADT results",
+            MOVEMENT_RESULTS_FILE.read_bytes(),
+            file_name=MOVEMENT_RESULTS_FILE.name,
+            mime="text/csv",
+        )
+        movement_download2.download_button(
+            "Strict movement data quality",
+            MOVEMENT_QUALITY_FILE.read_bytes(),
+            file_name=MOVEMENT_QUALITY_FILE.name,
+            mime="text/csv",
+        )
 
 
 st.divider()

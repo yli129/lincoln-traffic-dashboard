@@ -5,13 +5,33 @@ import pandas as pd
 from sklearn.cluster import KMeans
 
 
-# Columns for Right, Thru, Left, and U-Turn.
-# Pedestrian columns are not included.
-VEHICLE_COLUMNS = [
+# Old cleaned files used column numbers.
+LEGACY_VEHICLE_COLUMNS = [
     "1", "2", "3", "4",
     "7", "8", "9", "10",
     "13", "14", "15", "16",
     "19", "20", "21", "22",
+]
+
+# New cleaned files use readable direction and turn names.
+DIRECTIONS = [
+    "Southbound",
+    "Westbound",
+    "Northbound",
+    "Eastbound",
+]
+
+TURNS = [
+    "Right",
+    "Thru",
+    "Left",
+    "U-Turn",
+]
+
+NAMED_VEHICLE_COLUMNS = [
+    f"{direction}_{turn}"
+    for direction in DIRECTIONS
+    for turn in TURNS
 ]
 
 # A complete day has 96 15-minute time slots.
@@ -20,6 +40,27 @@ TIME_SLOTS = pd.date_range(
     "23:45",
     freq="15min",
 ).strftime("%H:%M")
+
+
+def find_vehicle_columns(df, file_name):
+    """Find the 16 movement columns in either CSV format."""
+
+    if all(
+        column in df.columns
+        for column in NAMED_VEHICLE_COLUMNS
+    ):
+        return NAMED_VEHICLE_COLUMNS
+
+    if all(
+        column in df.columns
+        for column in LEGACY_VEHICLE_COLUMNS
+    ):
+        return LEGACY_VEHICLE_COLUMNS
+
+    raise ValueError(
+        f"The movement columns in {file_name} do not match "
+        "the old numeric format or the new named format."
+    )
 
 
 def load_intersection(files, section):
@@ -43,22 +84,17 @@ def load_intersection(files, section):
             & (df["Quality_Flag"] == "Valid")
         ].copy()
 
-        # Check that all vehicle count columns exist.
-        missing_columns = [
-            column
-            for column in VEHICLE_COLUMNS
-            if column not in df.columns
-        ]
-
-        if missing_columns:
-            raise ValueError(
-                f"Missing count columns in {file.name}: "
-                f"{missing_columns}"
-            )
+        # The new files use names such as Southbound_Right.
+        # Older files use column numbers such as 1, 2, 3, and 4.
+        # This lets the dashboard read either format.
+        vehicle_columns = find_vehicle_columns(
+            df,
+            file.name,
+        )
 
         # Change the vehicle count columns into numbers.
-        df[VEHICLE_COLUMNS] = df[
-            VEHICLE_COLUMNS
+        df[vehicle_columns] = df[
+            vehicle_columns
         ].apply(
             pd.to_numeric,
             errors="coerce",
@@ -66,10 +102,10 @@ def load_intersection(files, section):
 
         # Add all vehicle movements in each 15-minute interval.
         df["Total_Vehicles"] = df[
-            VEHICLE_COLUMNS
+            vehicle_columns
         ].sum(
             axis=1,
-            min_count=1,
+            min_count=len(vehicle_columns),
         )
 
         dataframes.append(df)
