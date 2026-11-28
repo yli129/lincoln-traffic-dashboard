@@ -19,9 +19,8 @@ RESULT_FOLDER = OUTPUT_FOLDER / "day_to_week"
 
 TABLE_FILES = {
     "factors": "annual_factors.csv",
-    "rec_ref": "recommendation_by_reference.csv",
-    "rec_pooled": "recommendation_pooled.csv",
-    "metrics_ref": "weekday_metrics_by_reference.csv",
+    "rec": "recommendation_by_pair.csv",
+    "metrics": "weekday_metrics_by_pair.csv",
 }
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -41,10 +40,18 @@ SECTION_LABELS = {
     "Single-Unit Trucks": "Single-unit trucks",
     "Articulated Trucks": "Articulated trucks",
     "Buses": "Buses",
-    "Motorized Vehicles": "Other motorized vehicles",
+    "Motorized Vehicles": "Motorized vehicles",
 }
 DIRECTION_OPTIONS = ["Total"] + DIRECTIONS
-RELIABILITY_ICON = {"High": "🟢", "Moderate": "🟡", "Low": "🟠", "Insufficient volume": "🔴"}
+MOVEMENT_OPTIONS = ["Total", "Right", "Thru", "Left", "U-Turn"]
+MOVEMENT_LABELS = {
+    "Total": "All movements",
+    "Right": "Right turn",
+    "Thru": "Through",
+    "Left": "Left turn",
+    "U-Turn": "U-turn",
+}
+RELIABILITY_ICON = {"High": "🟢", "Moderate": "🟡", "Low": "🟠"}
 
 TEAL = "#176b87"
 GREY = "#b8c4cc"
@@ -62,22 +69,13 @@ def direction_label(direction):
     return "All directions" if direction == "Total" else direction
 
 
+def movement_label(movement):
+    return MOVEMENT_LABELS.get(movement, movement)
+
+
 def estimate_weekly_adt(volume, factor):
     """Weekly ADT = counted daily volume x annual factor of that weekday."""
     return volume * factor
-
-
-def likely_range(estimate, p90_ape_pct):
-    """
-    Range of true Weekly ADT that is consistent with a 90th-percentile
-    absolute percentage error. APE = |estimate - actual| / actual, so
-    actual lies in [estimate / (1 + y), estimate / (1 - y)].
-    The upper bound is open when y >= 100%.
-    """
-    y = p90_ape_pct / 100.0
-    low = estimate / (1 + y)
-    high = estimate / (1 - y) if y < 1 else None
-    return low, high
 
 
 def pick_case(df, **conditions):
@@ -95,14 +93,11 @@ def parse_days(text):
     return [day_index(d.strip()) for d in str(text).split(",") if d.strip() in SHORT_DAYS]
 
 
-def reco_card_html(rec):
+def reco_card_html(rec, missing_reason=None):
     """Coloured card with the one-line advice."""
     if rec is None:
-        css, label = "bad", "No recommendation"
-        text = "No test results are available for this combination."
-    elif rec["Reliability"] == "Insufficient volume":
-        css, label = "bad", "Not recommended"
-        text = rec["Advice"]
+        css, label = "bad", "No traffic records"
+        text = missing_reason or "No test results are available for this combination."
     elif rec["Reliability"] == "Low":
         css, label = "warn", "Recommendation (low accuracy)"
         text = rec["Advice"]
@@ -141,38 +136,6 @@ def error_chart(metrics, equivalent_days, selected_day):
     return fig
 
 
-def summary_lines(pooled_total):
-    """Plain-language conclusions from the pooled Total-direction table."""
-    lines = []
-    usable = pooled_total[pooled_total["Reliability"] != "Insufficient volume"]
-    for section in SECTION_ORDER:
-        row = pick_case(pooled_total, Section=section)
-        if row.empty:
-            continue
-        row = row.iloc[0]
-        label = section_label(section)
-        if row["Reliability"] == "Insufficient volume":
-            lines.append(
-                f"- **{label}**: not recommended. Traffic volume is too low for a "
-                f"reliable one-day estimate; collect a full week instead."
-            )
-            continue
-        others = [d.strip() for d in row["Equivalent_Days"].split(",")
-                  if d.strip() != row["Best_Day"]]
-        alt = f" (also {', '.join(others)})" if others else ""
-        lines.append(
-            f"- **{label}**: collect on **{row['Best_Day']}**{alt}; "
-            f"expected error about {row['Best_WAPE']:.1f}%."
-        )
-    if not usable.empty:
-        worst = usable["Worst_Day"].mode().iloc[0]
-        lines.append(
-            f"- The weakest day to collect on is most often **{worst}**; "
-            f"avoid it when you can choose."
-        )
-    return lines
-
-
 # ----------------------------------------------------------------------
 # Data
 # ----------------------------------------------------------------------
@@ -204,9 +167,8 @@ if tables is None:
     st.stop()
 
 factors = tables["factors"]
-rec_ref = tables["rec_ref"]
-rec_pooled = tables["rec_pooled"]
-metrics_ref = tables["metrics_ref"]
+rec_all = tables["rec"]
+metrics_all = tables["metrics"]
 
 # ----------------------------------------------------------------------
 # Sidebar
@@ -214,7 +176,7 @@ metrics_ref = tables["metrics_ref"]
 with st.sidebar:
     st.header("Day-to-Week settings")
 
-    references = sorted(factors["A"].unique())
+    references = sorted(rec_all["A"].unique())
     reference = st.selectbox(
         "Reference intersection (full-year data)",
         options=references,
@@ -223,24 +185,89 @@ with st.sidebar:
              "Its weekday factors are used for the estimate.",
     )
 
-    available_sections = [s for s in SECTION_ORDER if s in set(factors["Section"])]
+    targets = sorted(rec_all[rec_all["A"] == reference]["B"].unique())
+    target = st.selectbox(
+        "Intersection you are counting",
+        options=targets,
+        format_func=readable_name,
+        help="The intersection where you collect one day of counts. "
+             "Expected errors come from testing this pair (reference → counted).",
+    )
+
+    pair = rec_all[(rec_all["A"] == reference) & (rec_all["B"] == target)]
+    ref_factors = factors[factors["A"] == reference]
+
+    def flagged(label, **conditions):
+        """Add a note to options that have no test results (no traffic recorded)."""
+        has_result = not pick_case(pair, **conditions).empty
+        return label if has_result else f"{label} — no traffic records"
+
+    sections_here = [s for s in SECTION_ORDER if s in set(ref_factors["Section"])]
     section = st.selectbox(
-        "Vehicle type", options=available_sections, format_func=section_label
+        "Vehicle type",
+        options=sections_here,
+        format_func=lambda x: flagged(section_label(x), Section=x),
     )
 
-    available_directions = [
-        d for d in DIRECTION_OPTIONS
-        if not pick_case(factors, A=reference, Section=section, Direction=d).empty
-    ]
+    directions_here = [d for d in DIRECTION_OPTIONS
+                       if d in set(ref_factors[ref_factors["Section"] == section]["Direction"])]
     direction = st.selectbox(
-        "Traffic direction", options=available_directions, format_func=direction_label
+        "Traffic direction",
+        options=directions_here,
+        format_func=lambda x: flagged(direction_label(x), Section=section, Direction=x),
     )
 
-case_key = f"{reference}|{section}|{direction}"
-case_factors = pick_case(factors, A=reference, Section=section, Direction=direction).sort_values("Weekday")
-case_metrics = pick_case(metrics_ref, A=reference, Section=section, Direction=direction).sort_values("Weekday")
-rec_rows = pick_case(rec_ref, A=reference, Section=section, Direction=direction)
+    movements_here = [m for m in MOVEMENT_OPTIONS
+                      if m in set(ref_factors[(ref_factors["Section"] == section)
+                                              & (ref_factors["Direction"] == direction)]["Movement"])]
+    movement = st.selectbox(
+        "Turning movement",
+        options=movements_here,
+        format_func=lambda x: flagged(movement_label(x), Section=section,
+                                      Direction=direction, Movement=x),
+    )
+
+case_key = f"{reference}|{target}|{section}|{direction}|{movement}"
+case_factors = pick_case(
+    factors, A=reference, Section=section, Direction=direction, Movement=movement
+).sort_values("Weekday")
+case_metrics = pick_case(
+    metrics_all, A=reference, B=target, Section=section, Direction=direction, Movement=movement
+).sort_values("Weekday")
+rec_rows = pick_case(
+    rec_all, A=reference, B=target, Section=section, Direction=direction, Movement=movement
+)
 rec = rec_rows.iloc[0] if not rec_rows.empty else None
+
+def adt_of(intersection):
+    row = pick_case(factors, A=intersection, Section=section, Direction=direction,
+                    Movement=movement)
+    return float(row["Mean_Weekly_ADT"].iloc[0]) if not row.empty else 0.0
+
+
+def missing_reason():
+    """Why this combination has no test results."""
+    none_at = []
+    if adt_of(reference) == 0:
+        none_at.append(readable_name(reference))
+    if adt_of(target) == 0:
+        none_at.append(readable_name(target))
+    if none_at:
+        return ("No traffic was recorded for this vehicle type, direction and movement "
+                "during the year at " + " and at ".join(none_at) + ", so there is nothing to "
+                "estimate or test. Try another selection.")
+    return "There are not enough weeks with traffic to test this combination."
+
+
+if rec is None:
+    st.markdown(reco_card_html(None, missing_reason()), unsafe_allow_html=True)
+    a, b, c, d = st.columns(4)
+    a.metric("Recommended weekday", "—")
+    b.metric("Also acceptable", "—")
+    c.metric("Expected error (WAPE)", "—")
+    d.metric("Reliability", "—")
+    st.caption("No traffic records for this selection, so there is nothing to estimate.")
+    st.stop()
 
 mean_adt = float(case_factors["Mean_Weekly_ADT"].iloc[0])
 
@@ -262,9 +289,7 @@ else:
     c.metric("Expected error (WAPE)", "—")
     d.metric("Reliability", "—")
 
-estimate_tab, window_tab, method_tab = st.tabs(
-    ["🧮 Estimate Weekly ADT", "📌 Collection window", "ℹ️ Method"]
-)
+estimate_tab, method_tab = st.tabs(["🧮 Estimate Weekly ADT", "ℹ️ Method"])
 
 # ----------------------------------------------------------------------
 # Tab 1: estimate
@@ -313,22 +338,13 @@ with estimate_tab:
             st.caption(f"{volume:,} vehicles × {factor:.3f} ({WEEKDAYS[chosen_day]} factor)")
 
             if not day_metrics.empty:
-                wape = float(day_metrics["WAPE"].iloc[0])
-                p90 = float(day_metrics["P90_APE"].iloc[0])
-                low, high = likely_range(estimate, p90)
                 e1, e2 = st.columns(2)
-                e1.metric(f"Typical error on {WEEKDAYS[chosen_day]}", f"{wape:.1f}%")
-                if high is None:
-                    e2.metric("Likely range (9 in 10 weeks)", f"above {low:,.0f}")
-                else:
-                    e2.metric("Likely range (9 in 10 weeks)", f"{low:,.0f} – {high:,.0f}")
+                e1.metric(f"Typical error on {WEEKDAYS[chosen_day]} (WAPE)",
+                          f"{float(day_metrics['WAPE'].iloc[0]):.1f}%")
+                e2.metric(f"Typical error on {WEEKDAYS[chosen_day]} (MAE)",
+                          f"{float(day_metrics['MAE'].iloc[0]):,.1f} vehicles/day")
 
-            if rec is not None and rec["Reliability"] == "Insufficient volume":
-                st.warning(
-                    "Traffic volume here is too low for a reliable one-day estimate. "
-                    "Treat this number as a rough guide only."
-                )
-            elif rec is not None and chosen_day not in parse_days(rec["Equivalent_Days"]):
+            if rec is not None and chosen_day not in parse_days(rec["Equivalent_Days"]):
                 best_row = case_metrics[case_metrics["Weekday"] == day_index(rec["Best_Day"])]
                 if not best_row.empty and not day_metrics.empty:
                     st.info(
@@ -349,80 +365,31 @@ with estimate_tab:
     with table_col:
         st.markdown("**All weekdays for this case**")
         table = case_factors[["Weekday", "Factor"]].merge(
-            case_metrics[["Weekday", "WAPE", "MAE", "P90_APE", "Bias_pct"]],
+            case_metrics[["Weekday", "WAPE", "MAE", "Bias_pct"]],
             on="Weekday", how="left",
         )
         table.insert(0, "Day", table["Weekday"].map(dict(enumerate(WEEKDAYS))))
         table = table.drop(columns="Weekday").rename(columns={
             "WAPE": "Error WAPE (%)",
-            "MAE": "Error MAE (vehicles)",
-            "P90_APE": "Worst 10% of weeks (%)",
+            "MAE": "Error MAE (vehicles/day)",
             "Bias_pct": "Bias (%)",
         })
         st.dataframe(table.round(3), hide_index=True, use_container_width=True)
         st.caption(f"Average Weekly ADT at {readable_name(reference)}: {mean_adt:,.0f} vehicles/day.")
 
-# ----------------------------------------------------------------------
-# Tab 2: collection window
-# ----------------------------------------------------------------------
-with window_tab:
-    st.subheader("Which weekday should we collect on?")
-    basis = st.radio(
-        "Based on",
-        ["All intersection pairs (general guidance)", "Selected reference intersection only"],
-        horizontal=True,
-    )
-    general = basis.startswith("All")
-    source = rec_pooled if general else rec_ref[rec_ref["A"] == reference]
-
-    st.markdown("**Recommended collection day by vehicle type (all directions)**")
-    total = source[source["Direction"] == "Total"].copy()
-    total["order"] = total["Section"].map({s: i for i, s in enumerate(SECTION_ORDER)})
-    total = total.sort_values("order")
-
-    summary = pd.DataFrame({
-        "Vehicle type": total["Section"].map(section_label),
-        "Recommended day": np.where(total["Reliability"] == "Insufficient volume", "—", total["Best_Day"]),
-        "Also acceptable": [
-            "—" if r == "Insufficient volume" else
-            ", ".join(x.strip() for x in days.split(",") if x.strip() != best) or "—"
-            for r, days, best in zip(total["Reliability"], total["Equivalent_Days"], total["Best_Day"])
-        ],
-        "Expected error (WAPE %)": total["Best_WAPE"].round(1),
-        "Reliability": [f"{RELIABILITY_ICON.get(r, '')} {r}" for r in total["Reliability"]],
-    })
-    st.dataframe(summary, hide_index=True, use_container_width=True)
-
-    st.markdown("**Recommended day by direction**")
-    cells = source.copy()
-    cells["Cell"] = np.where(
-        cells["Reliability"] == "Insufficient volume",
-        "—",
-        cells["Best_Day"] + " (" + cells["Best_WAPE"].round(1).astype(str) + "%)",
-    )
-    matrix = cells.pivot(index="Section", columns="Direction", values="Cell")
-    matrix = matrix.reindex(index=[s for s in SECTION_ORDER if s in matrix.index],
-                            columns=[x for x in DIRECTION_OPTIONS if x in matrix.columns])
-    matrix.index = [section_label(s) for s in matrix.index]
-    matrix.columns = [direction_label(x) for x in matrix.columns]
-    st.dataframe(matrix.fillna("—"), use_container_width=True)
-    st.caption("A dash means traffic volume is too low for a reliable day-to-week estimate.")
-
-    st.markdown("**Summary**")
-    pooled_total = rec_pooled[rec_pooled["Direction"] == "Total"].copy()
-    for line in summary_lines(pooled_total):
-        st.markdown(line)
-    st.caption("Summary uses all six intersection pairs (three intersections, each predicting the other two).")
-
+    st.divider()
+    pair_table = rec_all[(rec_all["A"] == reference) & (rec_all["B"] == target)]
     st.download_button(
         "Download recommendation table (CSV)",
-        data=source.drop(columns=["Advice"], errors="ignore").to_csv(index=False).encode("utf-8"),
+        data=pair_table.drop(columns=["Advice"], errors="ignore").to_csv(index=False).encode("utf-8"),
         file_name="day_to_week_recommendation.csv",
         mime="text/csv",
+        help="Recommendations for every vehicle type, direction and turning movement "
+             "of the selected reference → counted pair.",
     )
 
 # ----------------------------------------------------------------------
-# Tab 3: method
+# Tab 2: method
 # ----------------------------------------------------------------------
 with method_tab:
     st.subheader("How the estimate works")
@@ -438,9 +405,9 @@ day; above 1 means quieter (typically Saturday and Sunday).
 **Estimate.** Weekly ADT ≈ counted daily volume × factor of that weekday.
 
 **How we tested it.** Each intersection in turn supplied the full-year factors, and one
-day per week of the *other* intersections was used to estimate that week's Weekly ADT.
+day per week of each *other* intersection was used to estimate that week's Weekly ADT.
 The estimate was compared with the real Monday–Sunday average. This gives six
-intersection pairs, tested for every vehicle type and direction.
+reference → counted pairs, tested for every vehicle type, direction and turning movement.
         """
     )
     st.subheader("How to read the error numbers")
@@ -450,8 +417,6 @@ intersection pairs, tested for every vehicle type and direction.
 |---|---|
 | **WAPE** | Total error divided by total traffic. Main measure used for the recommendation. |
 | **MAE** | Average error in vehicles per day. |
-| **MAPE** | Average of each week's percentage error. Exaggerated when traffic is very low, so it is not used for the recommendation. |
-| **Worst 10% of weeks** | 90% of weeks have a percentage error at or below this value. |
 | **Bias** | Positive means the estimate is usually too high; negative means too low. |
         """
     )
@@ -462,8 +427,7 @@ intersection pairs, tested for every vehicle type and direction.
 |---|---|
 | 🟢 High | WAPE of 10% or less |
 | 🟡 Moderate | WAPE of 10% to 20% |
-| 🟠 Low | WAPE above 20% |
-| 🔴 Insufficient volume | Average Weekly ADT below 10 vehicles/day. A one-day estimate is not recommended. |
+| 🟠 Low | WAPE above 20%, or too little data for a reliable test |
         """
     )
     st.warning(

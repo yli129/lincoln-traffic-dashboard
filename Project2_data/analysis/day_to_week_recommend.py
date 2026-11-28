@@ -9,13 +9,14 @@ Design
 * All ordered pairs (A, B) of the intersections are tested
   (3 intersections -> 6 pairs).
 * 6 sections (5 motor-vehicle sections + All Motor Vehicles) x 5 directions
-  (4 approaches + Total).
+  (4 approaches + Total) x 5 turning movements (Right, Thru, Left, U-Turn + Total).
 
 Products
 --------
 1. predict_weekly_adt(): one day's volume -> Weekly ADT
 2. recommend(): which weekday to collect on, with expected error
-3. main(): writes the CSV tables used by the dashboard page
+3. main(): writes the three CSV tables used by the dashboard page
+   (annual_factors, weekday_metrics_by_pair, recommendation_by_pair)
 
 Run
 ---
@@ -42,7 +43,7 @@ from day_to_week import (
     _week_arrays,
     WEEKDAY_NAMES,
 )
-from shared_traffic_utils import DIRECTIONS
+from shared_traffic_utils import DIRECTIONS, VEHICLE_MOVEMENTS
 
 PROJECT_FOLDER = Path(__file__).resolve().parent.parent
 CLEANED_FOLDER = PROJECT_FOLDER / "cleaned_data"
@@ -57,11 +58,12 @@ SECTIONS = [
     "Motorized Vehicles",
 ]
 DIRECTION_OPTIONS = ["Total"] + DIRECTIONS
+MOVEMENT_OPTIONS = ["Total"] + VEHICLE_MOVEMENTS      # Total, Right, Thru, Left, U-Turn
 
 # Reliability of the single-day estimate, judged from the best weekday's WAPE
 HIGH_WAPE = 10.0
 MODERATE_WAPE = 20.0
-MIN_WEEKLY_ADT = 10.0      # below this average daily volume: no recommendation
+MIN_WEEKLY_ADT = 10.0      # average Weekly ADT below this -> reliability is "Low"
 TIE_ALPHA = 0.05
 TIE_REL_MARGIN = 1.25      # an equivalent day may have up to 25% higher WAPE ...
 TIE_ABS_MARGIN = 1.0       # ... or 1 percentage point, whichever is larger
@@ -86,12 +88,12 @@ class WeeklyCache:
         self.files = intersection_files
         self._daily = {}
 
-    def weekly(self, name, section, direction):
+    def weekly(self, name, section, direction, movement="Total"):
         key = (name, section)
         if key not in self._daily:
             self._daily[key] = prepare_daily(self.files[name], section)
         return make_week_table(
-            select_daily_volume(self._daily[key], section, direction)
+            select_daily_volume(self._daily[key], section, direction, movement)
         )
 
 
@@ -118,8 +120,8 @@ def predict_weekly_adt(weekly_A, weekday, volume):
 # Tests
 # ----------------------------------------------------------------------
 def run_tests(cache, sections=SECTIONS, directions=DIRECTION_OPTIONS,
-              verbose=True):
-    """Per-week estimation records for every ordered pair, section, direction."""
+              movements=MOVEMENT_OPTIONS, verbose=True):
+    """Per-week estimation records for every ordered pair, section, direction, movement."""
     names = list(cache.files)
     pairs = [(a, b) for a in names for b in names if a != b]
 
@@ -127,49 +129,54 @@ def run_tests(cache, sections=SECTIONS, directions=DIRECTION_OPTIONS,
     for a, b in pairs:
         for section in sections:
             for direction in directions:
-                try:
-                    wa = cache.weekly(a, section, direction)
-                    wb = cache.weekly(b, section, direction)
-                    res = estimate_weekly_adt(wa, wb, "Annual",
-                                              leave_one_out=False, min_train_weeks=2)
-                except ValueError:
-                    continue
-                res = res.dropna(subset=["Estimated"])
-                res = res[res["Actual"] > 0]
-                if res.empty:
-                    continue
-                res.insert(0, "Direction", direction)
-                res.insert(0, "Section", section)
-                res.insert(0, "B", b)
-                res.insert(0, "A", a)
-                frames.append(res[["A", "B", "Section", "Direction", "Week", "Weekday",
-                                   "Sample", "Factor", "Estimated", "Actual",
-                                   "Err", "AE", "APE"]])
+                for movement in movements:
+                    try:
+                        wa = cache.weekly(a, section, direction, movement)
+                        wb = cache.weekly(b, section, direction, movement)
+                        res = estimate_weekly_adt(wa, wb, "Annual",
+                                                  leave_one_out=False, min_train_weeks=2)
+                    except ValueError:
+                        continue
+                    res = res.dropna(subset=["Estimated"])
+                    res = res[res["Actual"] > 0]
+                    if res.empty:
+                        continue
+                    res.insert(0, "Movement", movement)
+                    res.insert(0, "Direction", direction)
+                    res.insert(0, "Section", section)
+                    res.insert(0, "B", b)
+                    res.insert(0, "A", a)
+                    frames.append(res[["A", "B", "Section", "Direction", "Movement",
+                                       "Week", "Weekday", "Sample", "Factor",
+                                       "Estimated", "Actual", "Err", "AE", "APE"]])
         if verbose:
             print(f"tested {a} -> {b}")
 
     return pd.concat(frames, ignore_index=True)
 
 
-def build_factor_table(cache, sections=SECTIONS, directions=DIRECTION_OPTIONS):
-    """Annual factor of every weekday for each (reference, section, direction)."""
+def build_factor_table(cache, sections=SECTIONS, directions=DIRECTION_OPTIONS,
+                       movements=MOVEMENT_OPTIONS):
+    """Annual factor of every weekday for each (reference, section, direction, movement)."""
     rows = []
     for name in cache.files:
         for section in sections:
             for direction in directions:
-                try:
-                    weekly = cache.weekly(name, section, direction)
-                    factors = calculate_annual_factors(weekly)
-                    _, _, adt, _ = _week_arrays(weekly)
-                except ValueError:
-                    continue
-                factors["A"] = name
-                factors["Section"] = section
-                factors["Direction"] = direction
-                factors["Mean_Weekly_ADT"] = adt.mean()
-                rows.append(factors)
+                for movement in movements:
+                    try:
+                        weekly = cache.weekly(name, section, direction, movement)
+                        factors = calculate_annual_factors(weekly)
+                        _, _, adt, _ = _week_arrays(weekly)
+                    except ValueError:
+                        continue
+                    factors["A"] = name
+                    factors["Section"] = section
+                    factors["Direction"] = direction
+                    factors["Movement"] = movement
+                    factors["Mean_Weekly_ADT"] = adt.mean()
+                    rows.append(factors)
     out = pd.concat(rows, ignore_index=True)
-    return out[["A", "Section", "Direction", "Weekday", "Factor",
+    return out[["A", "Section", "Direction", "Movement", "Weekday", "Factor",
                 "N_Weeks", "Mean_Weekly_ADT"]]
 
 
@@ -177,12 +184,10 @@ def build_factor_table(cache, sections=SECTIONS, directions=DIRECTION_OPTIONS):
 # Metrics
 # ----------------------------------------------------------------------
 def weekday_metrics(results, by):
-    """MAE, MAPE, WAPE, bias and P90 APE per weekday, grouped by `by`."""
+    """WAPE, MAE and bias per weekday, grouped by `by`."""
     g = results.groupby(list(by) + ["Weekday"])
     out = g.agg(
         MAE=("AE", "mean"),
-        MAPE=("APE", "mean"),
-        P90_APE=("APE", lambda s: np.nanpercentile(s, 90)),
         Sum_AE=("AE", "sum"),
         Sum_Err=("Err", "sum"),
         Sum_Actual=("Actual", "sum"),
@@ -196,8 +201,9 @@ def weekday_metrics(results, by):
 
 
 def _reliability(best_wape, weekly_adt):
+    """High / Moderate / Low. Low also when the average Weekly ADT is below MIN_WEEKLY_ADT."""
     if not np.isfinite(best_wape) or weekly_adt < MIN_WEEKLY_ADT:
-        return "Insufficient volume"
+        return "Low"
     if best_wape <= HIGH_WAPE:
         return "High"
     if best_wape <= MODERATE_WAPE:
@@ -242,12 +248,12 @@ def _tied_days(group, best_day, day_wape, alpha=TIE_ALPHA):
 
 def recommend(results, by):
     """
-    One row per group in `by` (e.g. Section+Direction, or A+Section+Direction).
+    One row per group in `by` (here: A, B, Section, Direction, Movement).
 
-    Best_Day      weekday with the lowest pooled WAPE
-    Equivalent    weekdays statistically tied with the best day
-    Agreement     share of (A,B) pairs whose own best day is inside Equivalent
-    Reliability   High / Moderate / Low / Insufficient volume
+    Best_Day      weekday with the lowest WAPE
+    Equivalent    weekdays practically as good as the best day
+    Worst_Day     weekday with the highest WAPE
+    Reliability   High / Moderate / Low (see _reliability)
     """
     metrics = weekday_metrics(results, by)
     rows = []
@@ -261,28 +267,19 @@ def recommend(results, by):
             mask &= (results[col] == val).to_numpy()
         sub = results[mask]
 
-        pair_best = (
-            weekday_metrics(sub, ["A", "B"])
-            .loc[lambda d: d.groupby(["A", "B"])["WAPE"].idxmin()]["Weekday"]
-        )
         day_wape = g.set_index("Weekday")["WAPE"].to_dict()
         tied = _tied_days(sub, best_day, day_wape)
-        agreement = pair_best.isin(tied).mean() * 100
-        rel = _reliability(best["WAPE"], best["Weekly_ADT"])
 
         row = dict(zip(by, key))
         row.update({
             "Best_Day": WEEKDAY_NAMES[best_day],
             "Best_WAPE": best["WAPE"],
             "Best_MAE": best["MAE"],
-            "Best_P90_APE": best["P90_APE"],
             "Equivalent_Days": ", ".join(WEEKDAY_NAMES[d] for d in tied),
             "Worst_Day": WEEKDAY_NAMES[int(g.loc[g["WAPE"].idxmax(), "Weekday"])],
             "Worst_WAPE": g["WAPE"].max(),
-            "Agreement_pct": agreement,
-            "N_Pairs": sub[["A", "B"]].drop_duplicates().shape[0],
             "Mean_Weekly_ADT": best["Weekly_ADT"],
-            "Reliability": rel,
+            "Reliability": _reliability(best["WAPE"], best["Weekly_ADT"]),
         })
         rows.append(row)
     return pd.DataFrame(rows)
@@ -290,9 +287,6 @@ def recommend(results, by):
 
 def advice_text(row):
     """One-line sentence for the dashboard."""
-    if row["Reliability"] == "Insufficient volume":
-        return ("Traffic volume is too low for a reliable day-to-week estimate; "
-                "collect a full week instead.")
     others = [d.strip() for d in row["Equivalent_Days"].split(",")
               if d.strip() != row["Best_Day"]]
     alt = f" (also acceptable: {', '.join(others)})" if others else ""
@@ -315,22 +309,15 @@ def main(cleaned_folder=CLEANED_FOLDER, output_folder=OUTPUT_FOLDER):
     cache = WeeklyCache(files)
     results = run_tests(cache)
 
+    pair_keys = ["A", "B", "Section", "Direction", "Movement"]
+
     build_factor_table(cache).to_csv(output_folder / "annual_factors.csv", index=False)
-
-    weekday_metrics(results, ["A", "B", "Section", "Direction"]).to_csv(
+    weekday_metrics(results, pair_keys).to_csv(
         output_folder / "weekday_metrics_by_pair.csv", index=False)
-    weekday_metrics(results, ["A", "Section", "Direction"]).to_csv(
-        output_folder / "weekday_metrics_by_reference.csv", index=False)
-    weekday_metrics(results, ["Section", "Direction"]).to_csv(
-        output_folder / "weekday_metrics_pooled.csv", index=False)
 
-    pooled = recommend(results, ["Section", "Direction"])
-    pooled["Advice"] = pooled.apply(advice_text, axis=1)
-    pooled.to_csv(output_folder / "recommendation_pooled.csv", index=False)
-
-    by_ref = recommend(results, ["A", "Section", "Direction"])
-    by_ref["Advice"] = by_ref.apply(advice_text, axis=1)
-    by_ref.to_csv(output_folder / "recommendation_by_reference.csv", index=False)
+    rec = recommend(results, pair_keys)
+    rec["Advice"] = rec.apply(advice_text, axis=1)
+    rec.to_csv(output_folder / "recommendation_by_pair.csv", index=False)
 
     print(f"saved to {output_folder}")
 
