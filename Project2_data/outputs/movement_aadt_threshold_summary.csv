@@ -1,0 +1,129 @@
+Reference_Location,Target_Location,Measure_Group,Measure,Days_to_5pct,Observations_to_5pct,Days_to_10pct,Observations_to_10pct,Best_Mean_Error,Best_Calibration_Days
+40th Street & Normal Boulevard,40th Street & South Street,Direction and turn,Eastbound Left,,,,,15.393597606371358,90
+40th Street & Normal Boulevard,40th Street & South Street,Direction and turn,Eastbound Right,,,,,10.85067766043083,90
+40th Street & Normal Boulevard,40th Street & South Street,Direction and turn,Eastbound Thru,,,,,17.300246446750883,90
+40th Street & Normal Boulevard,40th Street & South Street,Direction and turn,Northbound Left,,,,,114.37998698793743,90
+40th Street & Normal Boulevard,40th Street & South Street,Direction and turn,Northbound Right,,,,,19.097368846231596,43
+40th Street & Normal Boulevard,40th Street & South Street,Direction and turn,Northbound Thru,,,,,16.565740764931803,83
+40th Street & Normal Boulevard,40th Street & South Street,Direction and turn,Southbound Left,,,,,67.23284009165035,90
+40th Street & Normal Boulevard,40th Street & South Street,Direction and turn,Southbound Right,,,87.0,8352.0,5.260174236949747,90
+40th Street & Normal Boulevard,40th Street & South Street,Direction and turn,Southbound Thru,,,,,18.718395771465218,49
+40th Street & Normal Boulevard,40th Street & South Street,Direction and turn,Westbound Left,,,,,12.201576841036053,90
+40th Street & Normal Boulevard,40th Street & South Street,Direction and turn,Westbound Right,,,,,16.333712881516096,90
+40th Street & Normal Boulevard,40th Street & South Street,Direction and turn,Westbound Thru,,,,,23.89710766213028,90
+40th Street & Normal Boulevard,40th Street & South Street,Direction total,Eastbound Total,,,,,11.926187877874643,90
+40th Street & Normal Boulevard,40th Street & South Street,Direction total,Northbound Total,,,,,10.533552856065047,90
+40th Street & Normal Boulevard,40th Street & South Street,Direction total,Southbound Total,,,,,15.135961499187355,13
+40th Street & Normal Boulevard,40th Street & South Street,Direction total,Westbound Total,,,,,23.928352456154396,90
+40th Street & Normal Boulevard,40th Street & South Street,Overall total,Total Motor Vehicles,,,52.0,4992.0,6.313328643936921,90
+40th Street & Normal Boulevard,40th Street & South Street,Turn total,All Left Turns,,,,,34.30860120074113,90
+40th Street & Normal Boulevard,40th Street & South Street,Turn total,All Right Turns,,,74.0,7104.0,6.57568760535088,90
+40th Street & Normal Boulevard,40th Street & South Street,Turn total,All Thru Turns,,,78.0,7488.0,8.205012913961427,90
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Direction and turn,Eastbound Left,,,48.0,4608.0,9.124746333447751,63
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Direction and turn,Eastbound Right,,,53.0,5088.0,8.351863693144242,73
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Direction and turn,Eastbound Thru,,,,,12.096899874639162,90
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Direction and turn,Eastbound U-Turn,,,,,60.26709073223841,90
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Direction and turn,Northbound Left,,,,,53.45922111792126,90
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Direction and turn,Northbound Right,,,,,11.707463495698837,90
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Direction and turn,Northbound Thru,,,71.0,6816.0,6.821049981494048,90
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Direction and turn,Southbound Left,,,,,71.16581545417603,90
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Direction and turn,Southbound Right,,,,,25.68719582299853,77
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Direction and turn,Southbound Thru,77.0,7392.0,51.0,4896.0,3.6482162443725,90
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Direction and turn,Southbound U-Turn,,,,,21.08783934134401,90
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Direction and turn,Westbound Left,,,74.0,7104.0,7.800130178020617,90
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Direction and turn,Westbound Right,,,,,30.13743490309025,90
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Direction and turn,Westbound Thru,,,,,15.89243552421607,90
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Direction and turn,Westbound U-Turn,,,,,118.42402352964918,90
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Direction total,Eastbound Total,,,16.0,1536.0,7.436960988819291,90
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Direction total,Northbound Total,,,,,12.322736226610061,90
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Direction total,Southbound Total,,,77.0,7392.0,8.538967058143099,90
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Direction total,Westbound Total,,,,,16.833040199347757,77
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Overall total,Total Motor Vehicles,78.0,7488.0,1.0,96.0,4.755516165408183,90
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Turn total,All Left Turns,,,,,35.632622856287846,90
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Turn total,All Right Turns,,,74.0,7104.0,8.21550421947717,90
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Turn total,All Thru Turns,,,1.0,96.0,6.4564153658638945,77
+40th Street & Normal Boulevard,South Street & Normal Boulevard,Turn total,All U-Turn Turns,,,,,110.28052349683021,90
+40th Street & South Street,40th Street & Normal Boulevard,Direction and turn,Eastbound Left,,,,,12.808153744939515,90
+40th Street & South Street,40th Street & Normal Boulevard,Direction and turn,Eastbound Right,,,88.0,8448.0,9.599321330387834,90
+40th Street & South Street,40th Street & Normal Boulevard,Direction and turn,Eastbound Thru,,,,,20.598686056542864,17
+40th Street & South Street,40th Street & Normal Boulevard,Direction and turn,Northbound Left,,,,,76.96821964763743,90
+40th Street & South Street,40th Street & Normal Boulevard,Direction and turn,Northbound Right,,,,,22.284468848467913,6
+40th Street & South Street,40th Street & Normal Boulevard,Direction and turn,Northbound Thru,,,,,13.973546437824602,90
+40th Street & South Street,40th Street & Normal Boulevard,Direction and turn,Southbound Left,,,,,51.36548973226181,90
+40th Street & South Street,40th Street & Normal Boulevard,Direction and turn,Southbound Right,90.0,8640.0,83.0,7968.0,4.898550892177908,90
+40th Street & South Street,40th Street & Normal Boulevard,Direction and turn,Southbound Thru,,,,,16.391950428446002,90
+40th Street & South Street,40th Street & Normal Boulevard,Direction and turn,Westbound Left,,,,,13.9247834915652,90
+40th Street & South Street,40th Street & Normal Boulevard,Direction and turn,Westbound Right,,,,,20.89057953719955,90
+40th Street & South Street,40th Street & Normal Boulevard,Direction and turn,Westbound Thru,,,,,30.29302970446624,7
+40th Street & South Street,40th Street & Normal Boulevard,Direction total,Eastbound Total,,,,,13.495467272214896,90
+40th Street & South Street,40th Street & Normal Boulevard,Direction total,Northbound Total,,,67.0,6432.0,9.198301195236608,90
+40th Street & South Street,40th Street & Normal Boulevard,Direction total,Southbound Total,,,,,14.53768569970709,35
+40th Street & South Street,40th Street & Normal Boulevard,Direction total,Westbound Total,,,,,29.330707597011507,4
+40th Street & South Street,40th Street & Normal Boulevard,Overall total,Total Motor Vehicles,,,42.0,4032.0,6.788978798547863,90
+40th Street & South Street,40th Street & Normal Boulevard,Turn total,All Left Turns,,,,,25.95295442998239,90
+40th Street & South Street,40th Street & Normal Boulevard,Turn total,All Right Turns,,,56.0,5376.0,6.975222318559693,90
+40th Street & South Street,40th Street & Normal Boulevard,Turn total,All Thru Turns,,,79.0,7584.0,8.854393654574253,90
+40th Street & South Street,South Street & Normal Boulevard,Direction and turn,Eastbound Left,,,,,20.162691781624723,68
+40th Street & South Street,South Street & Normal Boulevard,Direction and turn,Eastbound Right,,,28.0,2688.0,5.96782609882323,90
+40th Street & South Street,South Street & Normal Boulevard,Direction and turn,Eastbound Thru,5.0,480.0,1.0,96.0,4.657999776197306,21
+40th Street & South Street,South Street & Normal Boulevard,Direction and turn,Northbound Left,,,,,66.73714193820092,90
+40th Street & South Street,South Street & Normal Boulevard,Direction and turn,Northbound Right,,,,,38.36048915067674,16
+40th Street & South Street,South Street & Normal Boulevard,Direction and turn,Northbound Thru,,,62.0,5952.0,9.96057179586,66
+40th Street & South Street,South Street & Normal Boulevard,Direction and turn,Southbound Left,,,,,18.682968748175597,85
+40th Street & South Street,South Street & Normal Boulevard,Direction and turn,Southbound Right,,,,,22.106930772447704,46
+40th Street & South Street,South Street & Normal Boulevard,Direction and turn,Southbound Thru,,,,,16.28182410995345,90
+40th Street & South Street,South Street & Normal Boulevard,Direction and turn,Westbound Left,,,,,10.754904534015608,57
+40th Street & South Street,South Street & Normal Boulevard,Direction and turn,Westbound Right,,,,,20.288468003143873,90
+40th Street & South Street,South Street & Normal Boulevard,Direction and turn,Westbound Thru,,,1.0,96.0,7.9072397243176,3
+40th Street & South Street,South Street & Normal Boulevard,Direction total,Eastbound Total,2.0,192.0,1.0,96.0,3.74537443306513,27
+40th Street & South Street,South Street & Normal Boulevard,Direction total,Northbound Total,,,62.0,5952.0,5.2215957937025195,90
+40th Street & South Street,South Street & Normal Boulevard,Direction total,Southbound Total,,,,,15.955346549595905,60
+40th Street & South Street,South Street & Normal Boulevard,Direction total,Westbound Total,,,1.0,96.0,6.488381497361727,31
+40th Street & South Street,South Street & Normal Boulevard,Overall total,Total Motor Vehicles,49.0,4704.0,1.0,96.0,1.8028106882392516,90
+40th Street & South Street,South Street & Normal Boulevard,Turn total,All Left Turns,,,11.0,1056.0,5.808727876882685,90
+40th Street & South Street,South Street & Normal Boulevard,Turn total,All Right Turns,85.0,8160.0,16.0,1536.0,4.613648923589794,90
+40th Street & South Street,South Street & Normal Boulevard,Turn total,All Thru Turns,52.0,4992.0,1.0,96.0,1.8298298743258776,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Direction and turn,Eastbound Left,,,63.0,6048.0,9.990463839205844,63
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Direction and turn,Eastbound Right,,,56.0,5376.0,7.692040020111373,73
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Direction and turn,Eastbound Thru,,,,,13.853891076662098,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Direction and turn,Eastbound U-Turn,,,,,46.73485170363512,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Direction and turn,Northbound Left,,,,,29.170899920606974,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Direction and turn,Northbound Right,,,,,10.319028400248841,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Direction and turn,Northbound Thru,,,69.0,6624.0,6.293714622849377,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Direction and turn,Southbound Left,,,,,56.28699194947958,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Direction and turn,Southbound Right,,,,,36.58351342648918,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Direction and turn,Southbound Thru,77.0,7392.0,44.0,4224.0,3.6107183454047647,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Direction and turn,Southbound U-Turn,,,,,19.12651397092498,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Direction and turn,Westbound Left,,,73.0,7008.0,7.744472098467504,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Direction and turn,Westbound Right,,,,,50.27678111823573,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Direction and turn,Westbound Thru,,,,,19.011705628777325,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Direction and turn,Westbound U-Turn,,,,,27.77176135489505,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Direction total,Eastbound Total,,,17.0,1632.0,8.087171622335958,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Direction total,Northbound Total,,,,,10.918007717744363,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Direction total,Southbound Total,,,73.0,7008.0,8.505389564979751,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Direction total,Westbound Total,,,,,20.80388858459182,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Overall total,Total Motor Vehicles,,,1.0,96.0,5.035122745193136,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Turn total,All Left Turns,,,,,23.60707142734672,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Turn total,All Right Turns,,,77.0,7392.0,8.784040043980625,90
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Turn total,All Thru Turns,,,1.0,96.0,6.942508166479515,77
+South Street & Normal Boulevard,40th Street & Normal Boulevard,Turn total,All U-Turn Turns,,,,,39.41437753489408,90
+South Street & Normal Boulevard,40th Street & South Street,Direction and turn,Eastbound Left,,,,,25.47753350867114,6
+South Street & Normal Boulevard,40th Street & South Street,Direction and turn,Eastbound Right,,,29.0,2784.0,6.156334074636151,90
+South Street & Normal Boulevard,40th Street & South Street,Direction and turn,Eastbound Thru,5.0,480.0,1.0,96.0,4.51929542105459,22
+South Street & Normal Boulevard,40th Street & South Street,Direction and turn,Northbound Left,,,,,49.300059100396346,90
+South Street & Normal Boulevard,40th Street & South Street,Direction and turn,Northbound Right,,,,,28.762913279624016,90
+South Street & Normal Boulevard,40th Street & South Street,Direction and turn,Northbound Thru,,,,,11.545349159740566,67
+South Street & Normal Boulevard,40th Street & South Street,Direction and turn,Southbound Left,,,,,25.267073507335738,90
+South Street & Normal Boulevard,40th Street & South Street,Direction and turn,Southbound Right,,,,,30.816252767746096,38
+South Street & Normal Boulevard,40th Street & South Street,Direction and turn,Southbound Thru,,,,,19.514826270986607,59
+South Street & Normal Boulevard,40th Street & South Street,Direction and turn,Westbound Left,,,37.0,3552.0,9.357408084021817,57
+South Street & Normal Boulevard,40th Street & South Street,Direction and turn,Westbound Right,,,,,25.53936058554264,20
+South Street & Normal Boulevard,40th Street & South Street,Direction and turn,Westbound Thru,,,1.0,96.0,7.863573632288792,3
+South Street & Normal Boulevard,40th Street & South Street,Direction total,Eastbound Total,2.0,192.0,1.0,96.0,3.6596089093370843,90
+South Street & Normal Boulevard,40th Street & South Street,Direction total,Northbound Total,,,64.0,6144.0,5.005969509151014,90
+South Street & Normal Boulevard,40th Street & South Street,Direction total,Southbound Total,,,,,19.45283070890845,55
+South Street & Normal Boulevard,40th Street & South Street,Direction total,Westbound Total,,,3.0,288.0,6.07652357795379,35
+South Street & Normal Boulevard,40th Street & South Street,Overall total,Total Motor Vehicles,50.0,4800.0,1.0,96.0,1.7553987109825435,90
+South Street & Normal Boulevard,40th Street & South Street,Turn total,All Left Turns,,,15.0,1440.0,5.552390717981036,90
+South Street & Normal Boulevard,40th Street & South Street,Turn total,All Right Turns,84.0,8064.0,11.0,1056.0,4.594614026422812,90
+South Street & Normal Boulevard,40th Street & South Street,Turn total,All Thru Turns,55.0,5280.0,1.0,96.0,1.778653393872289,90
