@@ -149,7 +149,7 @@ def _week_arrays(weekly):
 
 
 # ----------------------------------------------------------------------
-# Factor tables (for display / export)
+# Factor tables
 # ----------------------------------------------------------------------
 def calculate_annual_factors(weekly):
     """Annual factor for each weekday, using all complete weeks."""
