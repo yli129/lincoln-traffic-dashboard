@@ -1,9 +1,4 @@
-"""Movement-level AADT page for the existing team Streamlit dashboard.
-
-Replace the current AADT page and keep its original filename. The team entry
-point supplies dashboard_common and page configuration. Curve CSVs and the
-teammates' pages are read-only. Daily examples use the existing cleaned loader.
-"""
+"""Movement-level AADT page for the existing team Streamlit dashboard."""
 
 from html import escape
 from itertools import combinations
