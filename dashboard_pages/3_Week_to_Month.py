@@ -150,7 +150,21 @@ def render() -> None:
     week = st.sidebar.selectbox(
         "Seven-day sample", WEEK_ORDER, format_func=week_short
     )
+    ## 
+    valid_summary = selected_summary.dropna(subset=["MAPE"])
 
+    if valid_summary.empty:
+        st.warning(
+            f"No MAPE is available for {measure} at {intersection}. "
+            "The observed monthly traffic volume is zero, so "
+            "percentage error cannot be calculated."
+        )
+        st.info(
+            "Please select another traffic measure or another intersection."
+        )
+        return
+
+    selected_summary = valid_summary
     best = selected_summary.loc[selected_summary["MAPE"].idxmin()]
     bias = float(best["Mean_Percent_Error"])
     bias_words = "overestimation" if bias > 0 else "underestimation"
